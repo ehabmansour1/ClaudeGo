@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClaudeGo</title>
+<link rel="icon" href="data:,">
+<script>
+(function () {   // ?theme=dark|light forces a theme (used for screenshots); ?shot=1 hides scrollbars
+  var p = new URLSearchParams(location.search), t = p.get('theme');
+  if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t);
+  if (p.get('shot')) document.documentElement.classList.add('shot');
+})();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9; --panel: #ffffff; --ink: #14171c; --muted: #636b78; --line: #e3e6eb;
+  --accent: #0f9488; --accent-ink: #ffffff; --accent-soft: #e2f5f3;
+  --ok: #16a34a; --warn: #d97706; --bad: #dc2626; --track: #eceef2;
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #0e1116; --panel: #161a21; --ink: #e8ebf0; --muted: #8b94a3; --line: #262c36;
+  --accent: #2dd4bf; --accent-ink: #062a26; --accent-soft: #123a36;
+  --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --track: #222833;
+  --shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    color-scheme: dark;
+    --bg: #0e1116; --panel: #161a21; --ink: #e8ebf0; --muted: #8b94a3; --line: #262c36;
+    --accent: #2dd4bf; --accent-ink: #062a26; --accent-soft: #123a36;
+    --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --track: #222833;
+    --shadow: none;
+  }
+}
+html.shot ::-webkit-scrollbar { display: none; }
+html.shot #demoBadge { display: none; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12.5px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 28px 16px 40px; }
+header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+.logo { width: 38px; height: 38px; border-radius: 10px; background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font-weight: 700; font-size: 17px; letter-spacing: -.5px; }
+h1 { font-size: 20px; margin: 0; letter-spacing: -.2px; display: flex; align-items: center; gap: 8px; }
+.badge { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; padding: 1px 7px; border-radius: 99px;
+  border: 1px solid var(--warn); color: var(--warn); }
+.sub { color: var(--muted); font-size: 13px; }
+header .spacer { flex: 1; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 7px 13px; border-radius: 8px; cursor: pointer; }
+button:hover { border-color: var(--muted); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+button.primary:hover { filter: brightness(1.07); }
+button.small { padding: 3px 9px; font-size: 12.5px; }
+button.danger:hover { border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .55; cursor: default; filter: none; }
+button:disabled:hover { border-color: var(--line); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 18px; }
+.card h2 { font-size: 15px; margin: 0 0 2px; }
+.card .hint { color: var(--muted); font-size: 12.5px; margin: 0 0 14px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.meter { border: 1px solid var(--line); border-radius: 10px; padding: 13px 14px; }
+.meter .top { display: flex; justify-content: space-between; align-items: baseline; }
+.meter .label { font-weight: 600; }
+.meter .pct { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+.meter .pct small { font-size: 12.5px; font-weight: 600; letter-spacing: 0; margin-left: 3px; color: var(--muted); }
+.bar { height: 8px; background: var(--track); border-radius: 99px; overflow: hidden; margin: 8px 0 7px; }
+.bar > i { display: block; height: 100%; border-radius: 99px; background: var(--ok); transition: width .4s; }
+.meter .reset { color: var(--muted); font-size: 12.5px; }
+.roles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 18px; }
+.role label { display: block; font-weight: 600; font-size: 13px; }
+.role small { display: block; color: var(--muted); font-size: 12px; margin-bottom: 5px; }
+select, input[type=text], input[type=password], input[type=search] {
+  font: inherit; width: 100%; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); }
+select:focus, input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.row.between { justify-content: space-between; align-items: flex-start; }
+.row.end { justify-content: flex-end; margin-top: 14px; }
+.keyline { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.keyline code { background: var(--bg); border: 1px solid var(--line); padding: 5px 9px; border-radius: 7px; font-size: 13px; }
+.keyline input { flex: 1; min-width: 220px; }
+.tablewrap { overflow-x: auto; margin: 0 -20px; padding: 0 20px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 7px 8px; border-bottom: 1px solid var(--line);
+  cursor: pointer; white-space: nowrap; user-select: none; }
+th.sorted { color: var(--ink); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tr.current td { background: var(--accent-soft); }
+td .name { font-weight: 600; }
+td .id { color: var(--muted); font-size: 12px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 5px; border: 1px solid var(--line); color: var(--muted); margin-left: 4px; white-space: nowrap; font-weight: 500; }
+.tag.main { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.tag.warn { color: var(--warn); border-color: currentColor; }
+.actions { white-space: nowrap; text-align: right; }
+.test-out { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; }
+.test-out.ok { color: var(--ok); } .test-out.bad { color: var(--bad); }
+/* Command card */
+.status { display: grid; gap: 7px; margin: 2px 0 14px; }
+.st { display: flex; gap: 9px; align-items: baseline; font-size: 13.5px; }
+.st .ic { width: 16px; flex: none; text-align: center; font-weight: 700; }
+.st.ok .ic { color: var(--ok); } .st.warn .ic { color: var(--warn); } .st.info .ic { color: var(--muted); }
+.st .more { color: var(--muted); font-size: 12.5px; }
+.paths { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px 25px; }
+.paths code { background: var(--bg); border: 1px solid var(--line); padding: 2px 8px; border-radius: 6px; color: var(--muted); }
+.opts { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 12px; }
+.toggle { display: flex; gap: 12px; align-items: flex-start; cursor: pointer; }
+.toggle b { display: block; font-size: 13.5px; }
+.toggle small { display: block; color: var(--muted); font-size: 12.5px; }
+.toggle small.warnline { color: var(--warn); }
+.switch { position: relative; flex: none; width: 36px; height: 20px; margin-top: 1px; }
+.switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.switch span { position: absolute; inset: 0; border-radius: 99px; background: var(--track); border: 1px solid var(--line); transition: .2s; pointer-events: none; }
+.switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: .2s; }
+.switch input:checked + span { background: var(--warn); border-color: transparent; }
+.switch input:checked + span::after { left: 18px; background: #fff; }
+.switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; gap: 9px; align-items: flex-start; cursor: pointer; font-size: 13.5px; }
+.check input { margin: 3px 0 0; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+.check small { display: block; color: var(--muted); font-size: 12.5px; }
+/* Setup card */
+.setup { padding: 26px 28px 24px; border-color: var(--accent); }
+.setup h2 { font-size: 18px; margin-bottom: 6px; }
+.setup .lead { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+.steps { list-style: none; padding: 0; margin: 0 0 22px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; counter-reset: s; }
+.steps li { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 12px 48px; position: relative; font-size: 13px; color: var(--muted); }
+.steps li b { display: block; color: var(--ink); font-size: 13.5px; }
+.steps li::before { counter-increment: s; content: counter(s); position: absolute; left: 14px; top: 13px; width: 24px; height: 24px;
+  border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 12.5px; }
+.setup .field { display: grid; gap: 6px; margin-bottom: 14px; }
+.setup .field label { font-weight: 600; font-size: 13px; }
+.setup .field input { font-size: 14.5px; padding: 9px 12px; }
+.setup .go { display: flex; align-items: center; gap: 14px; margin-top: 18px; flex-wrap: wrap; }
+.setup .go button { padding: 9px 18px; font-size: 14.5px; }
+#toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(30px); opacity: 0;
+  background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 9px; font-size: 13.5px; transition: .25s; pointer-events: none; max-width: 90vw; }
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast.bad { background: var(--bad); color: #fff; }
+.err { color: var(--bad); }
+.foot { color: var(--muted); font-size: 12px; text-align: center; margin-top: 6px; line-height: 1.8; }
+.foot code { font-size: 11.5px; }
+@media (max-width: 720px) { .grid3, .roles, .steps { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">Go</div>
+    <div>
+      <h1>ClaudeGo <span class="badge" id="demoBadge" hidden>DEMO</span></h1>
+      <div class="sub">Claude Code on your OpenCode Go subscription · changes apply to new sessions</div>
+    </div>
+    <div class="spacer"></div>
+    <button id="launch" class="primary" disabled title="Install the claudego command first">Open claudego ↗</button>
+  </header>
+
+  <section class="card setup" id="setupCard" hidden>
+    <h2>Set up ClaudeGo</h2>
+    <p class="lead">Run <b>Claude Code</b> on your <b>OpenCode Go</b> subscription. OpenCode Go speaks the same API as Anthropic,
+      so no proxy is needed: ClaudeGo saves your key and installs a <code>claudego</code> command that starts Claude Code with it.</p>
+    <ol class="steps">
+      <li><b>Get your key</b>Sign in at <a href="https://opencode.ai/go" target="_blank">opencode.ai</a> and copy an API key from the Console.</li>
+      <li><b>Verify &amp; install</b>The key is checked with OpenCode, then <code>claudego</code> is added to your PATH.</li>
+      <li><b>Type <code>claudego</code></b>In any new cmd, PowerShell or Git Bash window. <code>claude</code> keeps working as before.</li>
+    </ol>
+    <p class="st warn" id="setupClaude" style="margin:0 0 16px" hidden><span class="ic">⚠</span><span><b>Claude Code isn't installed yet.</b>
+      <span class="more">claudego starts Claude Code, so install it first: <a href="https://docs.claude.com/en/docs/claude-code/setup" target="_blank">Claude Code setup</a>. You can still save your key now.</span></span></p>
+    <div class="field">
+      <label for="setupKey">OpenCode Go API key</label>
+      <input type="password" id="setupKey" placeholder="Paste your key (oc_sk_…)" autocomplete="off" spellcheck="false">
+    </div>
+    <label class="check"><input type="checkbox" id="setupShare" checked>
+      <span>Share my Claude Code skills, commands, agents and plugins
+        <small class="sharehint">Links them from <code>.claude</code> into the claudego config folder. Nothing is copied or deleted.</small></span></label>
+    <div class="go">
+      <button id="setupGo" class="primary">Verify &amp; install</button>
+      <span class="sub" id="setupWhere"></span>
+    </div>
+  </section>
+
+  <section class="card" id="usageCard">
+    <div class="row between">
+      <div><h2>Usage</h2><p class="hint" style="margin:0 0 14px">Plan-wide, all models together. Refreshes every minute.</p></div>
+      <button class="small" id="refreshUsage">Refresh</button>
+    </div>
+    <div class="grid3" id="usage">
+      <div class="meter"><span class="sub">Loading…</span></div>
+    </div>
+  </section>
+
+  <section class="card" id="rolesCard">
+    <h2>Models in use</h2>
+    <p class="hint">Pick from the list below, or set each role here. Click <b>Use</b> in the table to make a model the main one.</p>
+    <div class="roles">
+      <div class="role"><label for="r-model">Main model</label><small>What you chat with (also the "opus" alias)</small><select id="r-model"></select></div>
+      <div class="role"><label for="r-sonnet">Sonnet alias</label><small>Used by <code>/model sonnet</code></small><select id="r-sonnet"></select></div>
+      <div class="role"><label for="r-subagent">Subagents</label><small>Model for agents Claude spawns</small><select id="r-subagent"></select></div>
+      <div class="role"><label for="r-haiku">Background / fast</label><small>Titles, summaries, small helper calls — keep it cheap</small><select id="r-haiku"></select></div>
+    </div>
+    <div class="row end"><span class="sub" id="dirty"></span><button id="saveModels" class="primary" disabled>Save models</button></div>
+  </section>
+
+  <section class="card" id="commandCard">
+    <div class="row between">
+      <div><h2>The <code style="font-size:14px">claudego</code> command</h2>
+        <p class="hint" style="margin:0 0 12px">Starts Claude Code with your Go key and models. Its settings and history live apart from your normal <code>claude</code>.</p></div>
+      <div class="row"><button class="small" id="install">Reinstall</button><button class="small danger" id="uninstall">Remove</button></div>
+    </div>
+    <div class="status" id="installStatus"></div>
+    <div class="paths" id="installPaths"></div>
+    <div class="opts">
+      <label class="toggle"><span class="switch"><input type="checkbox" id="skipPerm"><span></span></span>
+        <span><b>Skip permission prompts</b>
+          <small class="warnline">Adds <code>--dangerously-skip-permissions</code>: Claude Code runs commands and edits files without asking. Only use it in folders you trust.</small></span></label>
+      <label class="check"><input type="checkbox" id="shareCmd" checked>
+        <span>Share my Claude Code skills, commands, agents and plugins <small class="sharehint">Applied on (re)install. Existing folders are never replaced.</small></span></label>
+    </div>
+  </section>
+
+  <section class="card" id="catalog">
+    <div class="row between" style="margin-bottom:10px">
+      <div style="flex:1;min-width:300px"><h2>Available models</h2><p class="hint" style="margin:0">Prices per 1M tokens. “Allowance” is your plan's monthly budget for that model. “Value” = allowance ÷ output price — higher means more work per month before that model runs out.</p></div>
+      <div class="row">
+        <label class="sub" for="tier">Plan</label>
+        <select id="tier" style="width:auto"><option value="go">Go</option><option value="go-plus">Go Plus</option><option value="go-teams">Go Teams</option></select>
+        <input type="search" id="filter" placeholder="Filter…" style="width:160px"><button class="small" id="refreshModels">Reload</button>
+      </div>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr>
+          <th data-k="name">Model</th>
+          <th data-k="priceIn" class="num">In $</th>
+          <th data-k="priceOut" class="num">Out $</th>
+          <th data-k="allow" class="num">Allowance</th>
+          <th data-k="value" class="num">Value</th>
+          <th data-k="context" class="num">Context</th>
+          <th></th>
+        </tr></thead>
+        <tbody id="models"><tr><td colspan="7" class="sub">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" id="keyCard">
+    <h2>API key</h2>
+    <p class="hint">The new key is checked with OpenCode before it is saved. Get keys at opencode.ai → Console.</p>
+    <div class="keyline">
+      <span class="sub">Current:</span> <code id="keyMasked">—</code>
+      <input type="password" id="newKey" placeholder="Paste new key (oc_sk_…)" autocomplete="off" spellcheck="false">
+      <button id="saveKey" class="primary">Check &amp; save</button>
+    </div>
+  </section>
+
+  <div class="foot">
+    <span id="version">ClaudeGo</span> · Unofficial · not affiliated with Anthropic or OpenCode ·
+    <a id="repo" href="https://github.com/ehabmansour1/ClaudeGo" target="_blank">GitHub</a><br>
+    Settings are saved to <code id="envFile"></code>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const ROLES = ['model', 'sonnet', 'subagent', 'haiku'];
+const SETUP_URL = 'https://docs.claude.com/en/docs/claude-code/setup';
+let state = {}, models = [], sortKey = 'value', sortDir = -1, tests = {};
+
+function toast(msg, bad) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show' + (bad ? ' bad' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.className = '', bad ? 6000 : 3200);
+}
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: 'Bad response' }));
+  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+const money = v => v == null ? '—' : '$' + +(+v).toFixed(3);
+const ctx = v => !v ? '—' : v >= 1e6 ? (v / 1e6).toFixed(v % 1e6 ? 2 : 0).replace(/\.?0+$/, '') + 'M' : Math.round(v / 1000) + 'k';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function rel(iso) {
+  const ms = new Date(iso) - Date.now();
+  if (isNaN(ms)) return '';
+  if (ms <= 0) return 'resetting now';
+  const m = Math.round(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  const when = d >= 1 ? `${d}d ${h % 24}h` : h >= 1 ? `${h}h ${m % 60}m` : `${m}m`;
+  const at = new Date(iso).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `resets in ${when} · ${at}`;
+}
+async function loadUsage() {
+  const box = $('#usage');
+  try {
+    const { usage } = await api('/api/usage');
+    const parts = [['rolling', '5-hour window'], ['weekly', 'This week'], ['monthly', 'This month']];
+    box.innerHTML = parts.map(([k, label]) => {
+      const u = usage[k] || {}; const p = Math.max(0, Math.min(100, Math.round(+u.percent || 0)));
+      const col = p >= 90 ? 'var(--bad)' : p >= 70 ? 'var(--warn)' : 'var(--ok)';
+      const status = u.status && u.status !== 'ok' ? ` <span class="tag warn">${esc(u.status)}</span>` : '';
+      return `<div class="meter"><div class="top"><span class="label">${label}${status}</span><span class="pct" style="color:${col}">${p}%<small>used</small></span></div>
+        <div class="bar"><i style="width:${p}%;background:${col}"></i></div><div class="reset">${rel(u.resetsAt) || '&nbsp;'}</div></div>`;
+    }).join('');
+  } catch (e) { box.innerHTML = `<div class="meter err" style="grid-column:1/-1">Usage unavailable: ${esc(e.message)}</div>`; }
+}
+
+async function loadState() {
+  state = await api('/api/state');
+  $('#keyMasked').textContent = state.hasKey ? state.keyMasked : 'not set';
+  $('#envFile').textContent = state.envFile;
+  $('#version').textContent = 'ClaudeGo v' + state.version;
+  if (state.repo) $('#repo').href = state.repo;
+  $('#demoBadge').hidden = !state.demo;
+  $('#setupWhere').textContent = 'Saved to ' + state.envFile;
+  $('#skipPerm').checked = !!state.skipPermissions;
+  layout(); renderInstall();
+}
+function layout() {
+  const has = !!state.hasKey;
+  $('#setupCard').hidden = has;
+  $('#launch').hidden = !has;
+  for (const id of ['#usageCard', '#rolesCard', '#commandCard', '#catalog', '#keyCard']) $(id).hidden = !has;
+}
+
+function renderInstall() {
+  const i = state.install || {};
+  $('#setupClaude').hidden = i.claudeFound !== false;
+  const items = [];
+  const ok = i.installed && i.managed && i.onPath && i.claudeFound;
+  if (!i.installed) items.push(['warn', '⚠', 'Not installed yet.', 'Click <b>Install</b> to write the <code>claudego</code> command.']);
+  else if (ok) items.push(['ok', '✓', '<b>claudego</b> is ready in cmd, PowerShell and Git Bash.', 'Open a new terminal and type <code>claudego</code>.']);
+  else items.push(['ok', '✓', '<b>claudego</b> is installed.', '']);
+  if (i.installed && !i.managed) items.push(['warn', '⚠', 'This <code>claudego.cmd</code> was not written by ClaudeGo.', 'Reinstall keeps a .bak copy of it and writes the managed launcher.']);
+  if (i.installed && !i.onPath) items.push(['warn', '⚠', `<code>${esc(i.binDir)}</code> is not on your PATH.`, i.customHome ? 'Custom home: PATH is left alone.' : 'Reinstall adds it, then open a new terminal.']);
+  if (!i.claudeFound) items.push(['warn', '⚠', 'Claude Code was not found.', `Install it first: <a href="${SETUP_URL}" target="_blank">Claude Code setup</a>.`]);
+  if (i.installed) {
+    const sh = i.shared || [];
+    items.push(['info', '↳', sh.length ? `Shares your ${sh.join(', ')} from <code>.claude</code>.` : 'Uses its own skills, commands, agents and plugins.', '']);
+  }
+  $('#installStatus').innerHTML = items.map(([c, ic, t, more]) =>
+    `<div class="st ${c}"><span class="ic">${ic}</span><span>${t} ${more ? `<span class="more">${more}</span>` : ''}</span></div>`).join('');
+  $('#installPaths').innerHTML = i.installed ? [i.cmdPath, i.bashInstalled ? i.bashPath : null].filter(Boolean).map(p => `<code>${esc(p)}</code>`).join('') : '';
+  $('#installPaths').hidden = !i.installed;
+  $('#install').textContent = i.installed ? 'Reinstall' : 'Install';
+  $('#install').className = 'small' + (i.installed ? '' : ' primary');
+  $('#uninstall').disabled = !i.installed;
+  const canLaunch = i.installed && state.hasKey;
+  $('#launch').disabled = !canLaunch;
+  $('#launch').title = canLaunch ? 'Opens claudego in a new terminal tab' : 'Install the claudego command first';
+  // Share checkboxes: off and disabled without a .claude folder; else start from what is linked now.
+  for (const id of ['#shareCmd', '#setupShare']) $(id).disabled = i.canShare === false;
+  if (i.canShare === false) document.querySelectorAll('.sharehint').forEach(e => e.textContent = 'No .claude folder found in your profile, so there is nothing to share yet.');
+  if (!renderInstall.done) {
+    renderInstall.done = true;
+    $('#shareCmd').checked = i.canShare !== false && (!i.installed || (i.shared || []).length > 0);
+    $('#setupShare').checked = i.canShare !== false;
+  }
+}
+
+async function loadModels(refresh) {
+  try {
+    models = (await api('/api/models' + (refresh ? '?refresh=1' : ''))).models;
+  } catch (e) { $('#models').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; return; }
+  applyTier(); fillSelects(); renderTable();
+}
+function applyTier() {
+  const t = $('#tier').value;
+  for (const m of models) {
+    m.allow = m.budget ? m.budget[t] : null;
+    m.value = m.allow && m.priceOut ? m.allow / m.priceOut : (m.budget == null ? Infinity : 0);
+  }
+}
+async function loadPlan() {
+  try {
+    const { tier } = await api('/api/plan');
+    if (tier && [...$('#tier').options].some(o => o.value === tier)) {
+      $('#tier').value = tier;
+      $('#tier').title = 'Detected from your key';
+      [...$('#tier').options].forEach(o => o.textContent = o.textContent.replace(' (yours)', '') + (o.value === tier ? ' (yours)' : ''));
+      applyTier(); renderTable();
+    }
+  } catch { /* keep manual choice */ }
+}
+$('#tier').onchange = () => { applyTier(); renderTable(); };
+
+function fillSelects() {
+  const sorted = [...models].sort((a, b) => a.name.localeCompare(b.name));
+  for (const r of ROLES) {
+    const sel = $('#r-' + r), cur = state[r];
+    const known = sorted.some(m => m.id === cur);
+    sel.innerHTML = (known || !cur ? '' : `<option value="${esc(cur)}">${esc(cur)} (not in list)</option>`) +
+      sorted.map(m => `<option value="${esc(m.id)}">${esc(m.name)} — ${money(m.priceIn)}/${money(m.priceOut)}</option>`).join('');
+    sel.value = cur || '';
+    sel.onchange = markDirty;
+  }
+  markDirty();
+}
+function markDirty() {
+  const changed = ROLES.filter(r => $('#r-' + r).value !== state[r]);
+  $('#saveModels').disabled = !changed.length;
+  $('#dirty').textContent = changed.length ? `${changed.length} unsaved change${changed.length > 1 ? 's' : ''}` : '';
+}
+
+function renderTable() {
+  const q = $('#filter').value.trim().toLowerCase();
+  const rows = models.filter(m => !q || (m.name + ' ' + m.id + ' ' + m.description).toLowerCase().includes(q))
+    .sort((a, b) => {
+      const x = a[sortKey], y = b[sortKey];
+      if (typeof x === 'string') return sortDir * x.localeCompare(y);
+      return sortDir * ((x ?? -1) - (y ?? -1));
+    });
+  document.querySelectorAll('th[data-k]').forEach(th => {
+    th.classList.toggle('sorted', th.dataset.k === sortKey);
+    th.textContent = th.textContent.replace(/ [▲▼]$/, '') + (th.dataset.k === sortKey ? (sortDir > 0 ? ' ▲' : ' ▼') : '');
+  });
+  const roleOf = id => ROLES.filter(r => state[r] === id).map(r => ({ model: 'main', sonnet: 'sonnet', subagent: 'subagents', haiku: 'background' })[r]);
+  $('#models').innerHTML = rows.map(m => {
+    const roles = roleOf(m.id);
+    const tags = roles.map(r => `<span class="tag ${r === 'main' ? 'main' : ''}">${r}</span>`).join('') +
+      (m.images ? '<span class="tag">images</span>' : '') +
+      (m.peak2x ? '<span class="tag warn" title="Weekdays 01-04 and 06-10 UTC cost double">2× peak</span>' : '') +
+      (m.budget == null ? '<span class="tag">free</span>' : '') +
+      (m.limitedRegions ? '<span class="tag warn">limited regions</span>' : '');
+    const t = tests[m.id];
+    const tout = !t ? '' : t === 'run' ? '<span class="test-out">testing…</span>'
+      : t.ok ? `<span class="test-out ok">✓ ${(t.ms / 1000).toFixed(1)}s · “${esc(String(t.text).slice(0, 30))}”</span>`
+      : `<span class="test-out bad" title="${esc(t.error)}">✗ ${t.status || ''} ${esc((t.error || '').slice(0, 60))}</span>`;
+    return `<tr class="${state.model === m.id ? 'current' : ''}" title="${esc(m.description)}">
+      <td><div class="name">${esc(m.name)}${tags}</div><div class="id">${esc(m.id)}</div></td>
+      <td class="num">${money(m.priceIn)}</td><td class="num">${money(m.priceOut)}</td>
+      <td class="num">${m.allow == null ? '—' : '$' + esc(+m.allow) + '/mo'}</td>
+      <td class="num">${m.value === Infinity ? '∞' : m.value ? m.value.toFixed(1) : '—'}</td>
+      <td class="num">${ctx(m.context)}</td>
+      <td class="actions"><button class="small" data-test="${esc(m.id)}">Test</button>
+        <button class="small ${state.model === m.id ? '' : 'primary'}" data-use="${esc(m.id)}" ${state.model === m.id ? 'disabled' : ''}>${state.model === m.id ? 'Main' : 'Use'}</button>${tout}</td></tr>`;
+  }).join('') || '<tr><td colspan="7" class="sub">No match</td></tr>';
+}
+
+async function saveModels(patch) {
+  // only roles that are set and changed: an empty role (older profile) must not block saving the others
+  const body = patch || Object.fromEntries(ROLES.map(r => [r, $('#r-' + r).value]).filter(([r, v]) => v && v !== state[r]));
+  try {
+    await api('/api/models', body);
+    await loadState(); fillSelects(); renderTable();
+    toast('Saved. New claudego sessions will use it.');
+  } catch (e) { toast(e.message, true); }
+}
+async function loadAll(refresh) {
+  await loadState();
+  if (!state.hasKey) return;
+  await Promise.all([loadUsage(), loadModels(refresh)]);
+  await loadPlan();
+}
+function installSummary(r) {
+  const bits = ['claudego installed.'];
+  if (r.linked && r.linked.length) bits.push('Linked ' + r.linked.join(', ') + '.');
+  if (r.pathAdded) bits.push('Added to PATH: open a new terminal.');
+  if (r.notes && r.notes.length) bits.push(r.notes.join(' '));
+  return bits.join(' ');
+}
+
+$('#saveModels').onclick = () => saveModels();
+$('#models').onclick = async e => {
+  const use = e.target.dataset.use, test = e.target.dataset.test;
+  if (use) return saveModels({ model: use });
+  if (test) {
+    tests[test] = 'run'; renderTable();
+    try { tests[test] = await api('/api/test', { model: test }); } catch (err) { tests[test] = { ok: false, error: err.message }; }
+    renderTable();
+  }
+};
+document.querySelector('thead').onclick = e => {
+  const k = e.target.dataset.k; if (!k) return;
+  sortDir = sortKey === k ? -sortDir : (k === 'name' ? 1 : -1); sortKey = k; renderTable();
+};
+$('#filter').oninput = renderTable;
+$('#refreshModels').onclick = () => loadModels(true);
+$('#refreshUsage').onclick = loadUsage;
+$('#saveKey').onclick = async () => {
+  const k = $('#newKey').value.trim(); if (!k) return toast('Paste a key first', true);
+  const b = $('#saveKey'); b.disabled = true; b.textContent = 'Checking…';
+  try {
+    await api('/api/key', { key: k });
+    $('#newKey').value = ''; await loadAll(true);
+    toast('Key verified and saved.');
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = 'Check & save';
+};
+$('#setupGo').onclick = async () => {
+  const k = $('#setupKey').value.trim(); if (!k) return toast('Paste your OpenCode Go API key first', true);
+  const b = $('#setupGo'); b.disabled = true; b.textContent = 'Checking key…';
+  try {
+    await api('/api/key', { key: k });
+    $('#setupKey').value = '';
+    b.textContent = 'Installing…';
+    try {
+      const r = await api('/api/install', { share: $('#setupShare').checked });
+      $('#shareCmd').checked = $('#setupShare').checked;
+      if (r.install && r.install.claudeFound === false)
+        toast('Key saved and claudego installed. Now install Claude Code, then type claudego in a new terminal.', true);
+      else toast('All set. ' + installSummary(r.result) + ' Type claudego in a new terminal.');
+    } catch (e) { toast('Key saved, but the install failed: ' + e.message, true); }
+    await loadAll(true);
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false; b.textContent = 'Verify & install';
+};
+$('#install').onclick = async () => {
+  const b = $('#install'); b.disabled = true;
+  try {
+    const r = await api('/api/install', { share: $('#shareCmd').checked });
+    toast(installSummary(r.result));
+    await loadState();
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false;
+};
+$('#uninstall').onclick = async () => {
+  if (!confirm('Remove the claudego command (claudego.cmd and claudego)?\n\nYour key, models and the .claude-go folder stay.')) return;
+  try {
+    const r = await api('/api/uninstall', {}); await loadState();
+    if (r.skipped && r.skipped.length) toast('Left alone (not written by ClaudeGo): ' + r.skipped.join(', ') + '. Your settings are kept.', true);
+    else toast('claudego removed. Your settings are kept.');
+  } catch (e) { toast(e.message, true); }
+};
+$('#skipPerm').onchange = async e => {
+  const on = e.target.checked;
+  try {
+    await api('/api/settings', { skipPermissions: on });
+    state.skipPermissions = on;
+    toast(on ? 'New claudego sessions skip permission prompts.' : 'New claudego sessions ask before acting.');
+  } catch (err) { e.target.checked = !on; toast(err.message, true); }
+};
+$('#launch').onclick = async () => {
+  try {
+    const r = await api('/api/launch', {});
+    toast(r.demo ? 'Demo mode: claudego would open in a new terminal tab.' : 'Opening claudego in a new terminal tab…');
+  } catch (e) { toast(e.message, true); }
+};
+
+(async () => {
+  try { await loadAll(false); }
+  catch (e) { toast(e.message, true); }
+  finally { window.__cgReady = true; }
+  setInterval(() => { if (state.hasKey) loadUsage(); }, 60000);
+})();
+</script>
+</body>
+</html>

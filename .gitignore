@@ -1,0 +1,5 @@
+*.exe
+.deps/
+out/
+shot-error.txt
+*.tmp

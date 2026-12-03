@@ -1,0 +1,76 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./build.ps1
+          if (-not (Test-Path ClaudeGo.exe)) { throw 'ClaudeGo.exe was not built' }
+          (Get-Item ClaudeGo.exe).VersionInfo | Format-List ProductName, ProductVersion, FileVersion
+
+      - name: Upload unsigned build
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClaudeGo
+          path: ClaudeGo.exe
+
+      # Runs once a SignPath Foundation project exists: set the repository variable
+      # SIGNPATH_ORGANIZATION_ID and the secret SIGNPATH_API_TOKEN.
+      - name: Sign with SignPath
+        if: startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ClaudeGo
+          signing-policy-slug: release-signing
+          github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $exe = if (Test-Path signed/ClaudeGo.exe) { 'signed/ClaudeGo.exe' } else { 'ClaudeGo.exe' }
+          $files = @($exe, 'THIRD-PARTY-NOTICES.txt')
+
+          # Release notes: the CHANGELOG.md section for this version ("## 1.0.0 ..." up to the next "## ").
+          $ver = $tag.TrimStart('v')
+          $lines = Get-Content CHANGELOG.md
+          $notes = "ClaudeGo $tag"
+          $start = ($lines | Select-String -Pattern ('^## ' + [regex]::Escape($ver) + '\b') | Select-Object -First 1).LineNumber
+          if ($start -and $start -lt $lines.Count) {
+            $rest = $lines[$start..($lines.Count - 1)]
+            $end = ($rest | Select-String -Pattern '^## ' | Select-Object -First 1).LineNumber
+            if ($end -gt 1) { $rest = $rest[0..($end - 2)] }
+            $notes = ($rest -join "`n").Trim()
+          }
+          Set-Content -Path release-notes.md -Value $notes -Encoding utf8
+
+          # Works whether or not the release already exists (e.g. created by hand on GitHub).
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files --title "ClaudeGo $tag" --notes-file release-notes.md
+          }
