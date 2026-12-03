@@ -14,18 +14,19 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build
         shell: pwsh
         run: |
           ./build.ps1
           if (-not (Test-Path ClaudeGo.exe)) { throw 'ClaudeGo.exe was not built' }
+          if (-not (Get-ChildItem out/ClaudeGo-*-win-x64.zip)) { throw 'release zip was not built' }
           (Get-Item ClaudeGo.exe).VersionInfo | Format-List ProductName, ProductVersion, FileVersion
 
       - name: Upload unsigned build
         id: upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ClaudeGo
           path: ClaudeGo.exe
@@ -51,8 +52,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = $env:GITHUB_REF_NAME
-          $exe = if (Test-Path signed/ClaudeGo.exe) { 'signed/ClaudeGo.exe' } else { 'ClaudeGo.exe' }
-          $files = @($exe, 'THIRD-PARTY-NOTICES.txt')
+          # The zip holds ClaudeGo.exe next to the Microsoft-signed WebView2 DLLs; swap in the signed exe when SignPath ran.
+          if (Test-Path signed/ClaudeGo.exe) {
+            Copy-Item -Force signed/ClaudeGo.exe out/ClaudeGo/ClaudeGo.exe
+            Remove-Item out/*.zip
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            [IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path out/ClaudeGo), "$PWD/out/ClaudeGo-$($tag.TrimStart('v'))-win-x64.zip", [IO.Compression.CompressionLevel]::Optimal, $false)
+          }
+          $zip = (Get-ChildItem out/ClaudeGo-*-win-x64.zip | Select-Object -First 1).FullName
+          $files = @($zip, 'THIRD-PARTY-NOTICES.txt')
 
           # Release notes: the CHANGELOG.md section for this version ("## 1.0.0 ..." up to the next "## ").
           $ver = $tag.TrimStart('v')

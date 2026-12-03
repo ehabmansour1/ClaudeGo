@@ -13,7 +13,7 @@ A small Windows app sets up your key, picks a model for each role, shows your Go
 
 ![ClaudeGo: Claude Code on your OpenCode Go subscription](docs/social-preview.png)
 
-**[⬇ Download ClaudeGo.exe](https://github.com/ehabmansour1/ClaudeGo/releases/latest)**
+**[⬇ Download ClaudeGo (zip, 320 KB)](https://github.com/ehabmansour1/ClaudeGo/releases/latest)**
 
 </div>
 
@@ -27,13 +27,13 @@ OpenCode Go exposes an Anthropic-compatible endpoint, so Claude Code can talk to
 - **See your limits** — 5-hour, weekly and monthly Go usage at a glance, with reset times.
 - **Compare models** — context size, prices per 1M tokens, your plan's monthly allowance per model, and a one-click test.
 - **Keeps your setup** — `claudego` uses its own config folder, and can share your existing Claude Code skills, commands, agents and plugins with it.
-- **Single exe** — no installer, no admin rights, no telemetry.
+- **Portable** — a small zip: no installer, no admin rights, no telemetry.
 
 ## Install
 
 1. Subscribe to [OpenCode Go](https://opencode.ai/go) and copy your API key (it starts with `oc_sk_`).
-2. [Download `ClaudeGo.exe`](https://github.com/ehabmansour1/ClaudeGo/releases/latest) and put it in a folder you keep, e.g. `C:\Users\<you>\ClaudeGo\` (the Start-menu shortcut points to it).
-3. Run it. Windows SmartScreen may say *"Windows protected your PC"* because the exe isn't code-signed yet — click **More info → Run anyway**.
+2. [Download `ClaudeGo-<version>-win-x64.zip`](https://github.com/ehabmansour1/ClaudeGo/releases/latest) and extract **the whole zip** into a folder you keep, e.g. `C:\Users\<you>\ClaudeGo\` (the Start-menu shortcut points to it). `ClaudeGo.exe` needs the three Microsoft WebView2 DLLs next to it.
+3. Run `ClaudeGo.exe`. Windows SmartScreen may say *"Windows protected your PC"* because the exe isn't code-signed yet — click **More info → Run anyway**. Some antivirus web filters also warn about brand-new unsigned downloads; every release is built by GitHub Actions from this source, and you can always [build it yourself](#build-from-source).
 4. In the **Setup** card, paste the key and click **Verify & install**. ClaudeGo checks the key with OpenCode, saves it with sensible default models, and installs the `claudego` command.
 5. Open a **new** terminal and run `claudego` — or click **Open claudego** in the app. If ClaudeGo had to add `%USERPROFILE%\.local\bin` to your PATH, close and reopen Windows Terminal or VS Code first (a new tab in a window that was already open may not see it), or just use **Open claudego**.
 
@@ -52,7 +52,7 @@ Requirements:
 - [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) — built into Windows 11. On Windows 10 it is often already installed; if not, ClaudeGo shows the download link.
 - [Claude Code](https://docs.claude.com/en/docs/claude-code/setup) installed (the native installer or npm). ClaudeGo tells you if it can't find `claude`.
 
-**Uninstall:** in the **Command** card click **Remove** (deletes the two `claudego` launcher files ClaudeGo wrote), then delete `ClaudeGo.exe` and the *ClaudeGo* Start-menu shortcut. Your key, settings and `claudego` sessions stay in `%USERPROFILE%\.claude-go` — delete that folder too if you want them gone. The app's browser cache is in `%LOCALAPPDATA%\ClaudeGo`.
+**Uninstall:** in the **Command** card click **Remove** (deletes the two `claudego` launcher files ClaudeGo wrote), then delete the ClaudeGo folder and the *ClaudeGo* Start-menu shortcut. Your key, settings and `claudego` sessions stay in `%USERPROFILE%\.claude-go` — delete that folder too if you want them gone. The app's browser cache is in `%LOCALAPPDATA%\ClaudeGo`.
 
 ## How it works
 
@@ -184,7 +184,7 @@ Uses the C# compiler that ships with Windows:
 powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 
-The first build downloads the pinned [Microsoft WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) from NuGet into `.deps\`. The result is a single `ClaudeGo.exe` in the repo root.
+The first build downloads the pinned [Microsoft WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) from NuGet into `.deps\`. The result is `ClaudeGo.exe` in the repo root (with the three WebView2 DLLs copied next to it) and the release zip in `out\`.
 
 Release builds are made by GitHub Actions (`.github/workflows/build.yml`) from the tagged source.
 
@@ -205,7 +205,7 @@ ClaudeGo itself sends requests only to `opencode.ai`, with your key, to check yo
 
 ## Third-party notices
 
-`ClaudeGo.exe` embeds the [Microsoft WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (`Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll`), © Microsoft Corporation, redistributed under its BSD-style license. The full license text and notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also attached to every release.
+The ClaudeGo zip includes the [Microsoft WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (`Microsoft.Web.WebView2.Core.dll`, `Microsoft.Web.WebView2.WinForms.dll`, `WebView2Loader.dll`), © Microsoft Corporation, unmodified and signed by Microsoft, redistributed under its BSD-style license. The full license text and notices are in [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt), which is also attached to every release.
 
 ## Disclaimer
 

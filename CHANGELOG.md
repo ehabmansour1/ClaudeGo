@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 — 2026-12-03
+
+- Released as a zip: `ClaudeGo.exe` now ships next to the Microsoft-signed WebView2 SDK DLLs instead of carrying them inside and unpacking them at run time. Some antivirus web filters (Bitdefender) blocked the 1.0.0 single-file download as suspicious.
+- `ClaudeGo.exe` shows a clear message if it is started without those DLLs next to it.
+- The exe shrinks from about 1 MB to 150 KB. No feature changes.
+
 ## 1.0.0 — 2026-12-03
 
 First public release.

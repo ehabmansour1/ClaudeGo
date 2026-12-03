@@ -1,4 +1,4 @@
-# Builds ClaudeGo.exe (single file) with the C# compiler that ships with Windows (.NET Framework 4.x, C# 5).
+# Builds ClaudeGo.exe + the release zip (exe next to the Microsoft-signed WebView2 SDK DLLs) with the C# compiler that ships with Windows (.NET Framework 4.x, C# 5).
 # The first run downloads the pinned Microsoft WebView2 SDK from NuGet into .deps\.
 #   powershell -ExecutionPolicy Bypass -File build.ps1 [-Clean]
 param([switch]$Clean)
@@ -56,9 +56,6 @@ $cscArgs = @(
     "/r:$fw\System.dll", "/r:$fw\System.Core.dll", "/r:$fw\System.Drawing.dll",
     "/r:$fw\System.Windows.Forms.dll", "/r:$fw\System.Web.Extensions.dll", "/r:$fw\System.Net.Http.dll",
     "/r:$core", "/r:$winforms",
-    "/resource:$core,Microsoft.Web.WebView2.Core.dll",
-    "/resource:$winforms,Microsoft.Web.WebView2.WinForms.dll",
-    "/resource:$loader,WebView2Loader.dll",
     ("/resource:" + (Join-Path $root 'web\index.html') + ",index.html"),
     ("/resource:" + (Join-Path $root 'web\demo-models.json') + ",demo-models.json"),
     (Join-Path $root 'ClaudeGo.cs'), (Join-Path $root 'Backend.cs'),
@@ -68,3 +65,23 @@ $cscArgs = @(
 if ($LASTEXITCODE -ne 0) { throw "csc failed with exit code $LASTEXITCODE" }
 $v = (Get-Item $exe).VersionInfo
 Write-Host ("Built {0} ({1:N0} bytes, version {2})" -f $exe, (Get-Item $exe).Length, $v.ProductVersion)
+
+# ---- WebView2 SDK files next to the exe ---------------------------------------
+# They are Microsoft-signed and load the normal way; nothing is embedded or unpacked at run time.
+foreach ($f in $core, $winforms, $loader) { Copy-Item -Force $f $root }
+
+# ---- release zip: out\ClaudeGo-<version>-win-x64.zip ---------------------------
+$ver   = $v.ProductVersion
+$out   = Join-Path $root 'out'
+$stage = Join-Path $out 'ClaudeGo'
+if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+New-Item -ItemType Directory -Force $stage | Out-Null
+foreach ($f in 'ClaudeGo.exe', 'Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll',
+               'WebView2Loader.dll', 'LICENSE', 'THIRD-PARTY-NOTICES.txt') {
+    Copy-Item -Force (Join-Path $root $f) $stage
+}
+$zip = Join-Path $out "ClaudeGo-$ver-win-x64.zip"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
+Write-Host ("Packed {0} ({1:N0} bytes)" -f $zip, (Get-Item $zip).Length)
+

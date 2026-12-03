@@ -26,9 +26,9 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyDescription("Claude Code on your OpenCode Go subscription")]
 [assembly: AssemblyCompany("Ehab Mansour")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 Ehab Mansour. MIT License.")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
-[assembly: AssemblyInformationalVersion("1.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyInformationalVersion("1.0.1")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6.2")]
 
 namespace ClaudeGo
@@ -64,19 +64,30 @@ namespace ClaudeGo
 
     static class Program
     {
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string WebView2SdkVersion = "1.0.4370.26";   // must match build.ps1
         public const string RepoUrl = "https://github.com/ehabmansour1/ClaudeGo";
         public const string WebView2Download = "https://developer.microsoft.com/microsoft-edge/webview2/";
         public static int ExitCode;
 
-        static readonly Dictionary<string, Assembly> loaded = new Dictionary<string, Assembly>();
+        // The Microsoft WebView2 SDK files ship next to ClaudeGo.exe (as signed by Microsoft) and load the normal way.
+        static readonly string[] SdkFiles = { "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll" };
 
         [STAThread]
         static int Main(string[] args)
         {
-            AppDomain.CurrentDomain.AssemblyResolve += ResolveEmbedded;
             ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+
+            string exeDir = AppDomain.CurrentDomain.BaseDirectory;
+            var missing = new List<string>();
+            foreach (var f in SdkFiles) if (!File.Exists(Path.Combine(exeDir, f))) missing.Add(f);
+            if (missing.Count > 0)
+            {
+                MessageBox.Show("ClaudeGo.exe needs these files in the same folder:\n\n  " + string.Join("\n  ", missing) +
+                    "\n\nExtract the whole ClaudeGo zip into one folder and run ClaudeGo.exe from there.\n\n" + RepoUrl + "/releases/latest",
+                    "ClaudeGo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 4;
+            }
 
             var opt = Options.Parse(args);
             if (opt.Error != null)
@@ -106,7 +117,7 @@ namespace ClaudeGo
             }
         }
 
-        // Kept out of Main so that the WebView2 assemblies are only resolved after the hook is in place.
+        // Kept out of Main so that the WebView2 assemblies are only loaded after the missing-files check.
         [MethodImpl(MethodImplOptions.NoInlining)]
         static int RunWindow(Options opt, string home)
         {
@@ -115,22 +126,7 @@ namespace ClaudeGo
             return ExitCode;
         }
 
-        static Assembly ResolveEmbedded(object sender, ResolveEventArgs e)
-        {
-            string name = new AssemblyName(e.Name).Name;
-            if (name != "Microsoft.Web.WebView2.Core" && name != "Microsoft.Web.WebView2.WinForms") return null;
-            lock (loaded)
-            {
-                Assembly a;
-                if (loaded.TryGetValue(name, out a)) return a;
-                byte[] bytes = Resource(name + ".dll");
-                if (bytes == null) return null;
-                a = Assembly.Load(bytes);
-                loaded[name] = a;
-                return a;
-            }
-        }
-
+        /// <summary>Embedded text resources (the UI page and the demo catalog).</summary>
         public static byte[] Resource(string name)
         {
             using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
@@ -142,39 +138,6 @@ namespace ClaudeGo
                     return ms.ToArray();
                 }
             }
-        }
-
-        /// <summary>Writes WebView2Loader.dll next to nothing else, under %LOCALAPPDATA%\ClaudeGo\runtime-SDK.</summary>
-        public static string ExtractLoader()
-        {
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ClaudeGo", "runtime-" + WebView2SdkVersion);
-            string dll = Path.Combine(dir, "WebView2Loader.dll");
-            byte[] bytes = Resource("WebView2Loader.dll");
-            if (!LoaderOk(dll, bytes.Length))
-            {
-                Directory.CreateDirectory(dir);
-                string tmp = dll + "." + Process.GetCurrentProcess().Id + ".tmp";
-                try
-                {
-                    File.WriteAllBytes(tmp, bytes);
-                    if (File.Exists(dll)) File.Delete(dll);
-                    File.Move(tmp, dll);
-                }
-                // Another instance won the race (its copy may already be loaded and locked): fine if it is complete.
-                catch (IOException) { if (!LoaderOk(dll, bytes.Length)) throw; }
-                catch (UnauthorizedAccessException) { if (!LoaderOk(dll, bytes.Length)) throw; }
-                finally
-                {
-                    try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
-                }
-            }
-            return dir;
-        }
-
-        static bool LoaderOk(string dll, long length)
-        {
-            try { return File.Exists(dll) && new FileInfo(dll).Length == length; } catch { return false; }
         }
 
         [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
@@ -317,7 +280,6 @@ namespace ClaudeGo
             CoreWebView2Environment env;
             try
             {
-                CoreWebView2Environment.SetLoaderDllFolderPath(Program.ExtractLoader());
                 string version = null;
                 try { version = CoreWebView2Environment.GetAvailableBrowserVersionString(); }
                 catch (WebView2RuntimeNotFoundException) { }
